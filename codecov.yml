@@ -1,0 +1,17 @@
+# Codecov 설정: https://docs.codecov.com/docs/codecov-yaml
+coverage:
+  status:
+    project:
+      default:
+        target: auto      # 기준 브랜치(main)보다 커버리지가 떨어지면 실패
+        threshold: 1%     # 1% 이내 하락은 허용
+    patch:
+      default:
+        target: 80%       # PR 에서 새로 바뀐 코드는 80% 이상 테스트되어야 함
+
+comment:
+  layout: "diff, files"
+  require_changes: false
+
+ignore:
+  - "test/**"
