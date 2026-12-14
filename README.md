@@ -1,7 +1,7 @@
 # base64
 
-[![CI](https://github.com/retrotv-dynamic-library/base64/actions/workflows/ci.yml/badge.svg)](https://github.com/retrotv-dynamic-library/base64/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/retrotv-dynamic-library/base64/branch/main/graph/badge.svg)](https://codecov.io/gh/retrotv-dynamic-library/base64)
+[![CI](https://github.com/retrotv-c-library/base64/actions/workflows/ci.yml/badge.svg)](https://github.com/retrotv-c-library/base64/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/retrotv-c-library/base64/branch/main/graph/badge.svg)](https://codecov.io/gh/retrotv-c-library/base64)
 
 C17로 작성된 Base64 인코딩/디코딩 라이브러리입니다. 표준 C만 사용하므로 Linux, macOS, Windows에서 같은 코드로 빌드되며, 정적 라이브러리와 동적 라이브러리 중 하나를 골라 만들 수 있습니다.
 
