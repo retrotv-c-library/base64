@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026, RetroTV
+ */
+
 #include "base64.h"
 
 /* Base64 문자 테이블 */

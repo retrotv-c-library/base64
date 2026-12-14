@@ -1,0 +1,185 @@
+name: Release
+
+# v1.2.3 형식의 태그를 push 하면 자동으로 실행된다.
+# 이미 있는 태그로 릴리스를 만들거나 다시 만들 때는 Actions 화면에서 수동 실행하고 태그 이름을 넣는다.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 릴리스할 태그 (예 v1.0.0)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# 같은 태그의 릴리스가 동시에 두 번 돌지 않게 한다
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  # 1. 태그와 소스의 버전이 맞는지 확인
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - name: Resolve tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "릴리스할 태그: $tag"
+
+      # 검사 스크립트는 이 워크플로가 실행된 커밋의 것을 쓴다 (예전 태그에는 스크립트가 없을 수 있음)
+      - name: Checkout workflow scripts
+        uses: actions/checkout@v4
+        with:
+          path: tools
+
+      - name: Checkout tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          path: src
+
+      - name: Check version
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: tools/scripts/check-version.sh "$TAG" src
+
+  # 2. CI 와 같은 검사(여러 OS 테스트, find_package / FetchContent)를 태그의 소스로 실행
+  ci:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: refs/tags/${{ needs.version.outputs.tag }}
+
+  # 3. 플랫폼별로 정적 + 동적 라이브러리를 한 폴더에 설치하고 압축
+  build:
+    needs: [version, ci]
+    name: build (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x86_64
+          - os: ubuntu-24.04-arm
+            platform: linux-arm64
+          - os: macos-latest
+            platform: macos-universal
+            # Apple Silicon + Intel 을 함께 담은 유니버설 바이너리, macOS 11 이상
+            cmake_args: -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          - os: windows-latest
+            platform: windows-x86_64-msvc
+    defaults:
+      run:
+        shell: bash
+    env:
+      NAME: base64-${{ needs.version.outputs.version }}-${{ matrix.platform }}
+      EXTRA_CMAKE_ARGS: ${{ matrix.cmake_args }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+
+      - name: Build and install (static + shared)
+        run: |
+          read -ra extra <<< "${EXTRA_CMAKE_ARGS:-}"
+          for shared in OFF ON; do
+            cmake -S . -B "build-$shared" \
+              -DBASE64_BUILD_SHARED=$shared \
+              -DBASE64_BUILD_TESTS=OFF \
+              -DCMAKE_BUILD_TYPE=Release \
+              "${extra[@]}"
+            cmake --build "build-$shared" --config Release
+            cmake --install "build-$shared" --config Release --prefix "$PWD/dist/$NAME"
+          done
+          cp README.md "dist/$NAME/"
+          if [ -f LICENSE ]; then cp LICENSE "dist/$NAME/"; fi
+          echo "== 패키지 내용"
+          (cd dist && find "$NAME" | sort)
+
+      - name: Check universal binary
+        if: runner.os == 'macOS'
+        run: |
+          for f in "dist/$NAME/lib/libbase64.a" "dist/$NAME/lib/libbase64.dylib"; do
+            archs="$(lipo -archs "$f")"
+            echo "$f: $archs"
+            [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] || { echo "::error::$f 가 유니버설 바이너리가 아닙니다"; exit 1; }
+          done
+
+      # 압축하기 전에, 만든 패키지를 find_package 로 실제로 가져다 쓸 수 있는지 확인
+      - name: Smoke test package
+        run: |
+          for comp in static shared; do
+            cmake -S test/consumer -B "consumer-$comp" \
+              -DCMAKE_PREFIX_PATH="$PWD/dist/$NAME" \
+              -DBASE64_CONSUMER_COMPONENT=$comp \
+              -DCMAKE_BUILD_TYPE=Release
+            cmake --build "consumer-$comp" --config Release
+            ctest --test-dir "consumer-$comp" -C Release --output-on-failure
+          done
+
+      - name: Archive
+        run: |
+          cd dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cmake -E tar cf "$NAME.zip" --format=zip "$NAME"
+          else
+            cmake -E tar czf "$NAME.tar.gz" "$NAME"
+          fi
+          ls -l
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+
+  # 4. GitHub Releases 에 업로드
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: base64-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "이미 있는 릴리스 $TAG 의 파일을 교체합니다."
+            gh release upload "$TAG" dist/* --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/* \
+              -R "$GITHUB_REPOSITORY" \
+              --title "base64 $TAG" \
+              --generate-notes \
+              --verify-tag
+          fi
+          echo "릴리스: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

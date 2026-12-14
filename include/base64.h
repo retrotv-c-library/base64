@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026, RetroTV
+ */
+
 #ifndef BASE64_H
 #define BASE64_H
 
@@ -13,7 +18,7 @@
  */
 #define BASE64_VERSION_MAJOR 1
 #define BASE64_VERSION_MINOR 0
-#define BASE64_VERSION_PATCH 0
+#define BASE64_VERSION_PATCH 1
 
 /* 비교용 숫자: 1.2.3 -> 10203 (예: #if BASE64_VERSION_NUMBER >= 10100) */
 #define BASE64_VERSION_NUMBER \

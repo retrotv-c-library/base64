@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/retrotv-c-library/base64/actions/workflows/ci.yml/badge.svg)](https://github.com/retrotv-c-library/base64/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/retrotv-c-library/base64/branch/main/graph/badge.svg)](https://codecov.io/gh/retrotv-c-library/base64)
+[![License: BSD-2-Clause](https://img.shields.io/badge/License-BSD_2--Clause-blue.svg)](LICENSE)
 
 C17로 작성된 Base64 인코딩/디코딩 라이브러리입니다.
 표준 C만 사용하므로 Linux, macOS, Windows에서 같은 코드로 빌드되며, 정적 라이브러리와 동적 라이브러리 중 하나를 골라 만들 수 있습니다.
@@ -19,7 +20,7 @@ include(FetchContent)
 FetchContent_Declare(
     base64
     GIT_REPOSITORY https://github.com/retrotv-c-library/base64.git
-    GIT_TAG        v1.0.0
+    GIT_TAG        v1.0.1
 )
 FetchContent_MakeAvailable(base64)
 
@@ -36,7 +37,7 @@ target_link_libraries(my_app PRIVATE base64::base64)
 FetchContent_Declare(
     base64
     GIT_REPOSITORY https://github.com/retrotv-c-library/base64.git
-    GIT_TAG        v1.0.0
+    GIT_TAG        v1.0.1
     FIND_PACKAGE_ARGS 1.0    # CMake 3.24 이상
 )
 FetchContent_MakeAvailable(base64)
@@ -92,6 +93,28 @@ cmake --build build --config Release
 | `BASE64_BUILD_TESTS` | 직접 빌드하면 `ON`, 다른 프로젝트에 포함되면 `OFF` | 테스트 프로그램(`test_app`) 빌드 |
 | `BASE64_INSTALL` | 직접 빌드하면 `ON`, 다른 프로젝트에 포함되면 `OFF` | `cmake --install` 규칙 생성 |
 | `BASE64_ENABLE_COVERAGE` | `OFF` | 테스트 커버리지 측정 코드를 넣어 빌드 (GCC / Clang 전용) |
+
+## 미리 빌드된 패키지
+
+[Releases](https://github.com/retrotv-c-library/base64/releases) 페이지에서 플랫폼별 압축 파일을 받을 수 있습니다. 압축 파일 하나에 정적과 동적 라이브러리가 모두 들어 있습니다.
+
+| 파일 | 대상 |
+|---|---|
+| `base64-<버전>-linux-x86_64.tar.gz` | Linux x86_64 (glibc 2.39 이상, Ubuntu 24.04 이상) |
+| `base64-<버전>-linux-arm64.tar.gz` | Linux ARM64 (glibc 2.39 이상) |
+| `base64-<버전>-macos-universal.tar.gz` | macOS 11 이상, Apple Silicon과 Intel 모두 지원 |
+| `base64-<버전>-windows-x86_64-msvc.zip` | Windows x86_64, Visual Studio(MSVC) |
+| `SHA256SUMS.txt` | 파일 무결성 확인용 체크섬 |
+
+압축을 푼 폴더 구성은 아래 [설치](#설치)에서 설명하는 구성과 같습니다. 그 폴더를 `CMAKE_PREFIX_PATH`에 넣으면 `find_package`로 바로 쓸 수 있습니다.
+
+```bash
+sha256sum -c SHA256SUMS.txt --ignore-missing    # macOS 는 shasum -a 256 -c
+tar xzf base64-1.0.0-linux-x86_64.tar.gz
+cmake -S . -B build -DCMAKE_PREFIX_PATH=$PWD/base64-1.0.0-linux-x86_64
+```
+
+Windows 패키지는 Release 설정으로 빌드한 것입니다. Debug 빌드 프로그램에 링크하면 MSVC 런타임이 맞지 않을 수 있으니, Debug로 쓰려면 FetchContent로 소스를 받아 함께 빌드하세요.
 
 ## 설치
 
@@ -303,20 +326,40 @@ target_link_libraries(my_app PRIVATE base64::base64)
 
 버전은 **`include/base64.h`의 `BASE64_VERSION_MAJOR` / `MINOR` / `PATCH` 한 곳에서만** 관리합니다. CMake가 이 값을 읽어서 `project()` 버전, 동적 라이브러리 버전(`libbase64.so.1`), `find_package` 버전에 그대로 씁니다.
 
-릴리스 순서:
+### 릴리스 순서
 
 1. `include/base64.h`의 버전 세 줄을 고칩니다.
 2. README의 `GIT_TAG`를 새 버전으로 바꿉니다. 메이저가 바뀌었다면 `find_package(base64 1.0 ...)`과 `FIND_PACKAGE_ARGS` 예시의 버전도 바꿉니다.
-3. 커밋하고 push한 뒤, CI가 통과하면 태그를 만들어 push합니다.
+3. 태그를 만들기 전에 로컬에서 버전을 확인합니다.
+   ```bash
+   scripts/check-version.sh v1.1.0
+   ```
+4. 커밋하고 push한 뒤, `main`의 CI가 통과하면 태그를 만들어 push합니다.
    ```bash
    git tag v1.1.0
    git push origin v1.1.0
    ```
 
-태그를 push하면 CI의 `version` 잡이 다음을 확인하고, 하나라도 다르면 실패합니다.
+태그를 push하면 [Release 워크플로](.github/workflows/release.yml)가 자동으로 실행됩니다.
 
-- 태그(`v1.1.0`)와 `base64.h`의 버전이 같은지
-- README의 `GIT_TAG`가 모두 새 태그를 가리키는지
+| 단계 | 하는 일 | 실패하면 |
+|---|---|---|
+| `version` | 태그와 `base64.h` 버전이 같은지, README의 `GIT_TAG`가 새 태그인지 확인 | 여기서 중단 |
+| `ci` | CI와 같은 검사(여러 OS 테스트, `find_package` / FetchContent)를 태그의 소스로 실행 | 여기서 중단 |
+| `build` | 플랫폼별로 정적 + 동적 라이브러리를 한 폴더에 설치하고, `find_package`로 써 본 뒤 압축 | 여기서 중단 |
+| `publish` | GitHub Releases에 릴리스를 만들고 압축 파일과 `SHA256SUMS.txt`를 올림 | |
+
+앞 단계가 하나라도 실패하면 Release는 만들어지지 않습니다.
+
+### 이미 있는 태그로 릴리스 만들기 / 다시 만들기
+
+GitHub 저장소의 **Actions → Release → Run workflow**에서 태그 이름(예: `v1.0.0`)을 넣고 실행합니다. 같은 태그의 릴리스가 이미 있으면 압축 파일만 새로 교체합니다.
+
+`gh` CLI로도 실행할 수 있습니다.
+
+```bash
+gh workflow run release.yml -f tag=v1.0.0
+```
 
 현재 버전은 `cmake -P cmake/base64_version.cmake`로 확인할 수 있습니다.
 
@@ -325,6 +368,7 @@ target_link_libraries(my_app PRIVATE base64::base64)
 ```
 .
 ├── CMakeLists.txt
+├── LICENSE                      # BSD 2-Clause License
 ├── cmake/
 │   ├── base64Config.cmake.in    # find_package 설정 파일 템플릿
 │   └── base64_version.cmake     # base64.h 에서 버전을 읽는 스크립트
@@ -335,6 +379,20 @@ target_link_libraries(my_app PRIVATE base64::base64)
 ├── test/
 │   ├── base64.c                 # 테스트
 │   └── consumer/                # find_package / FetchContent 사용 예제 겸 테스트
+├── scripts/check-version.sh     # 릴리스 태그와 소스 버전 확인
 ├── codecov.yml                  # Codecov 설정
-└── .github/workflows/ci.yml     # GitHub Actions CI
+└── .github/workflows/
+    ├── ci.yml                   # push / PR 마다 실행되는 테스트
+    └── release.yml              # 태그 push 시 패키지를 만들어 GitHub Releases 에 업로드
 ```
+
+## 라이선스
+
+[BSD 2-Clause License](LICENSE)로 배포됩니다. Copyright (c) 2026, RetroTV
+
+상업용을 포함해 자유롭게 사용, 수정, 재배포할 수 있으며, 정적·동적 어느 방식으로 링크하더라도 **사용하는 쪽의 소스 코드를 공개할 의무는 없습니다.** 지켜야 할 조건은 다음 두 가지입니다.
+
+- **소스 코드를 재배포할 때:** [LICENSE](LICENSE)의 저작권 고지, 조건, 면책 조항을 그대로 남겨 주세요.
+- **바이너리(이 라이브러리를 넣은 프로그램 포함)를 배포할 때:** 같은 내용을 문서나 "오픈소스 라이선스" 화면 같은 함께 제공하는 자료에 포함해 주세요.
+
+이 소프트웨어는 "있는 그대로" 제공되며, 사용으로 생긴 문제에 대해 저작권자는 책임을 지지 않습니다.
