@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.21)
 project(base64 VERSION 1.0.0 LANGUAGES C)
 
 # C17 표준 사용

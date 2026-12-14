@@ -12,7 +12,7 @@ C17로 작성된 Base64 인코딩/디코딩 라이브러리입니다.
 
 ## 요구 사항
 
-- CMake 3.15 이상
+- CMake 3.21 이상
 - C17을 지원하는 컴파일러: GCC, Clang, MSVC(Visual Studio 2019 16.8 이상)
 
 ## 빌드
