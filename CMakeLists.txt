@@ -1,5 +1,11 @@
 cmake_minimum_required(VERSION 3.21)
-project(base64 VERSION 1.0.0 LANGUAGES C)
+
+# 버전은 include/base64.h 의 BASE64_VERSION_MAJOR / MINOR / PATCH 에서 읽는다
+include(${CMAKE_CURRENT_LIST_DIR}/cmake/base64_version.cmake)
+project(base64 VERSION ${BASE64_VERSION} LANGUAGES C)
+
+# 헤더의 버전을 고치면 다음 빌드 때 CMake 가 자동으로 다시 configure 한다
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS include/base64.h)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -88,6 +94,7 @@ if(BASE64_BUILD_TESTS)
     add_executable(test_app test/base64.c)
     target_link_libraries(test_app PRIVATE base64::base64)
     set_target_properties(test_app PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    target_compile_definitions(test_app PRIVATE BASE64_PROJECT_VERSION="${PROJECT_VERSION}")
     add_test(NAME base64_test COMMAND test_app)
 
     if(BASE64_ENABLE_COVERAGE AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")

@@ -275,12 +275,59 @@ add_subdirectory(external/base64)
 target_link_libraries(my_app PRIVATE base64::base64)
 ```
 
+### 코드에서 버전 확인하기
+
+`base64.h`에 버전 매크로가 있습니다.
+
+| 매크로 | 1.2.3일 때 값 |
+|---|---|
+| `BASE64_VERSION_MAJOR` / `MINOR` / `PATCH` | `1` / `2` / `3` |
+| `BASE64_VERSION_NUMBER` | `10203` |
+| `BASE64_VERSION_STRING` | `"1.2.3"` |
+
+```c
+#if BASE64_VERSION_NUMBER >= 10100
+    /* 1.1.0 이상에서만 쓸 수 있는 기능 */
+#endif
+```
+
+## 버전 관리와 릴리스
+
+버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
+
+| 바뀐 내용 | 올릴 숫자 |
+|---|---|
+| 버그 수정만 | 패치 (1.0.0 → 1.0.1) |
+| 함수 추가 (기존 함수는 그대로) | 마이너 (1.0.0 → 1.1.0) |
+| 기존 함수의 인자·반환값·동작 변경, 삭제, 오류 코드 값 변경 | 메이저 (1.x → 2.0.0) |
+
+버전은 **`include/base64.h`의 `BASE64_VERSION_MAJOR` / `MINOR` / `PATCH` 한 곳에서만** 관리합니다. CMake가 이 값을 읽어서 `project()` 버전, 동적 라이브러리 버전(`libbase64.so.1`), `find_package` 버전에 그대로 씁니다.
+
+릴리스 순서:
+
+1. `include/base64.h`의 버전 세 줄을 고칩니다.
+2. README의 `GIT_TAG`를 새 버전으로 바꿉니다. 메이저가 바뀌었다면 `find_package(base64 1.0 ...)`과 `FIND_PACKAGE_ARGS` 예시의 버전도 바꿉니다.
+3. 커밋하고 push한 뒤, CI가 통과하면 태그를 만들어 push합니다.
+   ```bash
+   git tag v1.1.0
+   git push origin v1.1.0
+   ```
+
+태그를 push하면 CI의 `version` 잡이 다음을 확인하고, 하나라도 다르면 실패합니다.
+
+- 태그(`v1.1.0`)와 `base64.h`의 버전이 같은지
+- README의 `GIT_TAG`가 모두 새 태그를 가리키는지
+
+현재 버전은 `cmake -P cmake/base64_version.cmake`로 확인할 수 있습니다.
+
 ## 프로젝트 구조
 
 ```
 .
 ├── CMakeLists.txt
-├── cmake/base64Config.cmake.in  # find_package 설정 파일 템플릿
+├── cmake/
+│   ├── base64Config.cmake.in    # find_package 설정 파일 템플릿
+│   └── base64_version.cmake     # base64.h 에서 버전을 읽는 스크립트
 ├── include/
 │   ├── base64.h                 # 공개 헤더
 │   └── base64_export.h          # 심볼 내보내기 매크로 (정적·동적 공용)

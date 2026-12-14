@@ -5,6 +5,28 @@
 
 #include "base64_export.h"
 
+/*
+ * 라이브러리 버전 (Semantic Versioning)
+ *
+ * 버전을 올릴 때는 이 세 줄만 고친다. CMake 가 이 값을 읽어서 project() 버전,
+ * 동적 라이브러리 버전(SOVERSION), find_package 버전에 그대로 사용한다.
+ */
+#define BASE64_VERSION_MAJOR 1
+#define BASE64_VERSION_MINOR 0
+#define BASE64_VERSION_PATCH 0
+
+/* 비교용 숫자: 1.2.3 -> 10203 (예: #if BASE64_VERSION_NUMBER >= 10100) */
+#define BASE64_VERSION_NUMBER \
+    (BASE64_VERSION_MAJOR * 10000 + BASE64_VERSION_MINOR * 100 + BASE64_VERSION_PATCH)
+
+/* 문자열: "1.2.3" */
+#define BASE64_VERSION_STR_(x) #x
+#define BASE64_VERSION_STR(x)  BASE64_VERSION_STR_(x)
+#define BASE64_VERSION_STRING                    \
+    BASE64_VERSION_STR(BASE64_VERSION_MAJOR) "." \
+    BASE64_VERSION_STR(BASE64_VERSION_MINOR) "." \
+    BASE64_VERSION_STR(BASE64_VERSION_PATCH)
+
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -92,6 +92,22 @@ int main(void) {
         CHECK(base64_decode(NULL, 4, NULL, 0, NULL) == BASE64_ERR_NULL_ARG);
     }
 
+    /* 버전 매크로 */
+    {
+        char expected[32];
+        snprintf(expected, sizeof(expected), "%d.%d.%d",
+                 BASE64_VERSION_MAJOR, BASE64_VERSION_MINOR, BASE64_VERSION_PATCH);
+        CHECK(strcmp(BASE64_VERSION_STRING, expected) == 0);
+        CHECK(BASE64_VERSION_NUMBER == BASE64_VERSION_MAJOR * 10000 +
+                                       BASE64_VERSION_MINOR * 100 +
+                                       BASE64_VERSION_PATCH);
+#ifdef BASE64_PROJECT_VERSION
+        /* CMake 가 읽은 project() 버전과 헤더 버전이 같은지 */
+        CHECK(strcmp(BASE64_VERSION_STRING, BASE64_PROJECT_VERSION) == 0);
+#endif
+        printf("version %s (%d)\n", BASE64_VERSION_STRING, BASE64_VERSION_NUMBER);
+    }
+
     if (failures == 0) {
         printf("All tests passed.\n");
         return 0;
