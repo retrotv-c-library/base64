@@ -3,7 +3,8 @@
 [![CI](https://github.com/retrotv-c-library/base64/actions/workflows/ci.yml/badge.svg)](https://github.com/retrotv-c-library/base64/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/retrotv-c-library/base64/branch/main/graph/badge.svg)](https://codecov.io/gh/retrotv-c-library/base64)
 
-C17로 작성된 Base64 인코딩/디코딩 라이브러리입니다. 표준 C만 사용하므로 Linux, macOS, Windows에서 같은 코드로 빌드되며, 정적 라이브러리와 동적 라이브러리 중 하나를 골라 만들 수 있습니다.
+C17로 작성된 Base64 인코딩/디코딩 라이브러리입니다.
+표준 C만 사용하므로 Linux, macOS, Windows에서 같은 코드로 빌드되며, 정적 라이브러리와 동적 라이브러리 중 하나를 골라 만들 수 있습니다.
 
 - 표준 Base64 (RFC 4648, `+` `/` 문자와 `=` 패딩)
 - 결과 버퍼를 호출하는 쪽에서 준비하는 방식이라 라이브러리 안에서 메모리를 할당하지 않음
