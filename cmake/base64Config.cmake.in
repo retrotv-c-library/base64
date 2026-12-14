@@ -1,0 +1,76 @@
+@PACKAGE_INIT@
+
+# find_package(base64) 에서 정적 / 동적 중 어느 쪽을 쓸지 고른다.
+#
+#   find_package(base64 REQUIRED COMPONENTS static)   # 정적
+#   find_package(base64 REQUIRED COMPONENTS shared)   # 동적
+#   find_package(base64 REQUIRED)                     # 아래 순서로 자동 선택
+#
+# 자동 선택 순서
+#   1. BASE64_SHARED_LIBS 변수가 있으면 그 값 (ON 이면 동적)
+#   2. 없으면 BUILD_SHARED_LIBS 값
+#   3. 고른 쪽이 설치되어 있지 않으면 설치된 다른 쪽
+
+set(_base64_type "")
+
+foreach(_base64_comp IN LISTS base64_FIND_COMPONENTS)
+    if(NOT _base64_comp MATCHES "^(static|shared)$")
+        set(base64_FOUND FALSE)
+        set(base64_NOT_FOUND_MESSAGE "지원하지 않는 컴포넌트입니다: ${_base64_comp} (static 또는 shared 만 가능)")
+        return()
+    endif()
+    if(_base64_type AND NOT _base64_type STREQUAL _base64_comp)
+        set(base64_FOUND FALSE)
+        set(base64_NOT_FOUND_MESSAGE "static 과 shared 컴포넌트는 동시에 요청할 수 없습니다.")
+        return()
+    endif()
+    set(_base64_type ${_base64_comp})
+endforeach()
+
+if(_base64_type)
+    set(_base64_explicit TRUE)
+else()
+    set(_base64_explicit FALSE)
+    if(DEFINED BASE64_SHARED_LIBS)
+        set(_base64_want_shared ${BASE64_SHARED_LIBS})
+    else()
+        set(_base64_want_shared ${BUILD_SHARED_LIBS})
+    endif()
+    if(_base64_want_shared)
+        set(_base64_type shared)
+    else()
+        set(_base64_type static)
+    endif()
+endif()
+
+set(_base64_targets "${CMAKE_CURRENT_LIST_DIR}/base64-${_base64_type}-targets.cmake")
+
+if(NOT EXISTS "${_base64_targets}" AND NOT _base64_explicit)
+    if(_base64_type STREQUAL "shared")
+        set(_base64_type static)
+    else()
+        set(_base64_type shared)
+    endif()
+    set(_base64_targets "${CMAKE_CURRENT_LIST_DIR}/base64-${_base64_type}-targets.cmake")
+endif()
+
+if(NOT EXISTS "${_base64_targets}")
+    set(base64_FOUND FALSE)
+    set(base64_NOT_FOUND_MESSAGE "base64 의 ${_base64_type} 라이브러리가 설치되어 있지 않습니다.")
+    return()
+endif()
+
+if(NOT TARGET base64::base64)
+    include("${_base64_targets}")
+endif()
+
+set(base64_${_base64_type}_FOUND TRUE)
+set(base64_LIBRARY_TYPE ${_base64_type})
+
+unset(_base64_comp)
+unset(_base64_explicit)
+unset(_base64_want_shared)
+unset(_base64_targets)
+unset(_base64_type)
+
+check_required_components(base64)

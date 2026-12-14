@@ -10,6 +10,38 @@ C17로 작성된 Base64 인코딩/디코딩 라이브러리입니다.
 - 결과 버퍼를 호출하는 쪽에서 준비하는 방식이라 라이브러리 안에서 메모리를 할당하지 않음
 - 필요한 버퍼 크기를 미리 알아내는 기능 제공
 
+## 빠른 시작 (CMake FetchContent)
+
+CMake 프로젝트라면 설치 없이 아래 몇 줄로 바로 가져다 쓸 수 있습니다.
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(
+    base64
+    GIT_REPOSITORY https://github.com/retrotv-c-library/base64.git
+    GIT_TAG        v1.0.0
+)
+FetchContent_MakeAvailable(base64)
+
+target_link_libraries(my_app PRIVATE base64::base64)
+```
+
+- 기본은 정적 라이브러리입니다. 동적 라이브러리로 쓰려면 `FetchContent_MakeAvailable` 앞에 `set(BASE64_BUILD_SHARED ON)`을 넣거나, 프로젝트 전체에 `BUILD_SHARED_LIBS=ON`을 주면 됩니다.
+- 이렇게 가져오면 base64의 테스트는 빌드되지 않고, `install` 규칙도 만들어지지 않습니다.
+- 헤더 경로와 정적 라이브러리용 정의(`BASE64_STATIC_DEFINE`)는 `base64::base64`에 연결하면 자동으로 설정됩니다.
+
+시스템에 이미 설치된 base64가 있으면 그걸 쓰고, 없을 때만 내려받게 할 수도 있습니다.
+
+```cmake
+FetchContent_Declare(
+    base64
+    GIT_REPOSITORY https://github.com/retrotv-c-library/base64.git
+    GIT_TAG        v1.0.0
+    FIND_PACKAGE_ARGS 1.0    # CMake 3.24 이상
+)
+FetchContent_MakeAvailable(base64)
+```
+
 ## 요구 사항
 
 - CMake 3.21 이상
@@ -29,29 +61,97 @@ cmake --build build --config Release
 | OS | 라이브러리 | 테스트 프로그램 |
 |---|---|---|
 | Linux / macOS | `libbase64.a` | `test_app` |
-| Windows (MSVC) | `base64.lib` | `test_app.exe` |
+| Windows (MSVC) | `base64_static.lib` | `test_app.exe` |
+
+Windows MSVC에서 정적 라이브러리 이름이 `base64_static.lib`인 이유는, 동적 라이브러리의 임포트 라이브러리 `base64.lib`와 이름이 겹치지 않게 하기 위해서입니다.
 
 ### 동적 라이브러리로 빌드
 
 ```bash
-cmake -S . -B build -DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -DBASE64_BUILD_SHARED=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
 | OS | 결과물 |
 |---|---|
-| Linux | `libbase64.so` |
-| macOS | `libbase64.dylib` |
+| Linux | `libbase64.so` → `libbase64.so.1` → `libbase64.so.1.0.0` |
+| macOS | `libbase64.dylib` → `libbase64.1.dylib` → `libbase64.1.0.0.dylib` |
 | Windows (MSVC) | `base64.dll` + `base64.lib` (임포트 라이브러리) |
 
-> 같은 `build/` 폴더에서 정적/동적 빌드를 바꿀 때는 `-DBUILD_SHARED_LIBS=ON` 또는 `OFF`를 다시 지정해야 합니다. CMake는 이전에 준 값을 캐시에 기억하기 때문입니다.
+동적 라이브러리에는 버전이 붙습니다. 실행 파일은 큰 버전 번호만 붙은 이름(`libbase64.so.1`)을 찾기 때문에, 1.x 버전끼리는 라이브러리만 바꿔 끼워도 다시 빌드할 필요가 없습니다.
+
+> 같은 `build/` 폴더에서 정적/동적 빌드를 바꿀 때는 `-DBASE64_BUILD_SHARED=ON` 또는 `OFF`를 다시 지정해야 합니다. CMake는 이전에 준 값을 캐시에 기억하기 때문입니다.
 
 ### CMake 옵션
 
+다른 프로젝트 안에서 빌드될 때 이름이 겹치지 않도록 모든 옵션에 `BASE64_`가 붙어 있습니다.
+
 | 옵션 | 기본값 | 설명 |
 |---|---|---|
-| `BUILD_SHARED_LIBS` | `OFF` | `ON`이면 동적 라이브러리, `OFF`이면 정적 라이브러리로 빌드 |
-| `ENABLE_COVERAGE` | `OFF` | `ON`이면 테스트 커버리지 측정 코드를 넣어 빌드 (GCC / Clang 전용) |
+| `BASE64_BUILD_SHARED` | `BUILD_SHARED_LIBS` 값 (없으면 `OFF`) | `ON`이면 동적 라이브러리, `OFF`이면 정적 라이브러리로 빌드 |
+| `BASE64_BUILD_TESTS` | 직접 빌드하면 `ON`, 다른 프로젝트에 포함되면 `OFF` | 테스트 프로그램(`test_app`) 빌드 |
+| `BASE64_INSTALL` | 직접 빌드하면 `ON`, 다른 프로젝트에 포함되면 `OFF` | `cmake --install` 규칙 생성 |
+| `BASE64_ENABLE_COVERAGE` | `OFF` | 테스트 커버리지 측정 코드를 넣어 빌드 (GCC / Clang 전용) |
+
+## 설치
+
+```bash
+cmake --install build --prefix /원하는/경로
+```
+
+정적과 동적 라이브러리를 **같은 경로에 둘 다 설치**할 수도 있습니다. 각각 빌드한 뒤 같은 `--prefix`로 설치하면 됩니다.
+
+```bash
+for shared in OFF ON; do
+  cmake -S . -B build-$shared -DBASE64_BUILD_SHARED=$shared -DCMAKE_BUILD_TYPE=Release
+  cmake --build build-$shared --config Release
+  cmake --install build-$shared --config Release --prefix /원하는/경로
+done
+```
+
+설치되는 파일은 다음과 같습니다.
+
+```
+<prefix>/
+├── include/
+│   ├── base64.h
+│   └── base64_export.h
+└── lib/
+    ├── libbase64.a, libbase64.so* (또는 .dylib, Windows는 .lib / bin/*.dll)
+    └── cmake/base64/            # find_package 용 설정 파일
+```
+
+### find_package로 사용하기
+
+설치한 경로를 `CMAKE_PREFIX_PATH`에 넣고 다음과 같이 씁니다.
+
+```cmake
+find_package(base64 1.0 REQUIRED)                     # 자동 선택
+find_package(base64 1.0 REQUIRED COMPONENTS static)   # 정적
+find_package(base64 1.0 REQUIRED COMPONENTS shared)   # 동적
+
+target_link_libraries(my_app PRIVATE base64::base64)
+```
+
+컴포넌트를 지정하지 않으면 다음 순서로 고릅니다.
+
+1. `BASE64_SHARED_LIBS` 변수가 있으면 그 값 (`ON`이면 동적)
+2. 없으면 `BUILD_SHARED_LIBS` 값
+3. 고른 쪽이 설치되어 있지 않으면 설치된 다른 쪽
+
+1.x 버전끼리는 호환되는 것으로 취급합니다 (`find_package(base64 1.0)`은 1.0 이상 2.0 미만을 찾습니다).
+
+### CMake 없이 사용하기
+
+`include/` 경로를 추가하고 라이브러리를 직접 링크합니다. **정적 라이브러리를 쓸 때는 `BASE64_STATIC_DEFINE`을 정의해야 합니다.** 정의하지 않으면 Windows에서 DLL 함수로 취급되어 링크 문제가 생길 수 있습니다.
+
+```bash
+# 정적
+cc -DBASE64_STATIC_DEFINE -I<prefix>/include main.c <prefix>/lib/libbase64.a -o my_app
+
+# 동적
+cc -I<prefix>/include main.c -L<prefix>/lib -lbase64 -o my_app
+```
 
 ## 테스트
 
@@ -70,7 +170,7 @@ ctest --test-dir build -C Release --output-on-failure
 [gcovr](https://gcovr.com)이 필요합니다. `pip install gcovr` 또는 `pipx install gcovr`로 설치합니다.
 
 ```bash
-cmake -S . -B build-cov -DENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build-cov -DBASE64_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-cov
 ctest --test-dir build-cov
 
@@ -83,7 +183,13 @@ gcovr -r . --filter src/ --html-details build-cov/coverage.html
 
 macOS의 Apple Clang으로 빌드했다면 gcovr 명령에 `--gcov-executable "xcrun llvm-cov gcov"`를 추가해야 합니다.
 
-CI에서는 GitHub Actions가 push와 PR마다 Linux / macOS / Windows, x86_64 / ARM64에서 테스트하고, 커버리지 결과를 Codecov에 올립니다. 설정은 [.github/workflows/ci.yml](.github/workflows/ci.yml)과 [codecov.yml](codecov.yml)에 있습니다.
+CI에서는 GitHub Actions가 push와 PR마다 다음을 확인합니다.
+
+- Linux / macOS / Windows, x86_64 / ARM64에서 정적·동적 빌드와 테스트
+- 정적·동적을 한 경로에 설치한 뒤 `find_package`와 `FetchContent`로 가져다 쓰기 ([test/consumer/](test/consumer/))
+- 테스트 커버리지 측정과 Codecov 업로드
+
+설정은 [.github/workflows/ci.yml](.github/workflows/ci.yml)과 [codecov.yml](codecov.yml)에 있습니다.
 
 ## 사용법
 
@@ -160,13 +266,13 @@ int main(void) {
 }
 ```
 
-### 다른 CMake 프로젝트에서 사용하기
+### git submodule로 사용하기
 
-이 저장소를 하위 폴더(예: `external/base64`)에 넣고 다음과 같이 연결합니다. 헤더 경로는 자동으로 설정됩니다.
+저장소를 하위 폴더(예: `external/base64`)에 넣었다면 `add_subdirectory`로 연결합니다. FetchContent와 마찬가지로 테스트와 설치 규칙은 만들어지지 않습니다.
 
 ```cmake
 add_subdirectory(external/base64)
-target_link_libraries(my_app PRIVATE base64)
+target_link_libraries(my_app PRIVATE base64::base64)
 ```
 
 ## 프로젝트 구조
@@ -174,11 +280,14 @@ target_link_libraries(my_app PRIVATE base64)
 ```
 .
 ├── CMakeLists.txt
-├── include/base64.h          # 공개 헤더
-├── src/base64.c              # 구현
-├── test/base64.c             # 테스트
-├── codecov.yml               # Codecov 설정
-└── .github/workflows/ci.yml  # GitHub Actions CI
+├── cmake/base64Config.cmake.in  # find_package 설정 파일 템플릿
+├── include/
+│   ├── base64.h                 # 공개 헤더
+│   └── base64_export.h          # 심볼 내보내기 매크로 (정적·동적 공용)
+├── src/base64.c                 # 구현
+├── test/
+│   ├── base64.c                 # 테스트
+│   └── consumer/                # find_package / FetchContent 사용 예제 겸 테스트
+├── codecov.yml                  # Codecov 설정
+└── .github/workflows/ci.yml     # GitHub Actions CI
 ```
-
-`base64_export.h`는 CMake가 빌드할 때 빌드 폴더에 자동으로 만드는 파일이라 저장소에는 없습니다. 에디터에서 이 파일을 찾지 못한다는 오류가 나오면 먼저 CMake configure(`cmake -S . -B build`)를 한 번 실행하세요.
