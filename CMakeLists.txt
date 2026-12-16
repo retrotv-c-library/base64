@@ -1,8 +1,13 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.24)
 
 # 버전은 include/base64.h 의 BASE64_VERSION_MAJOR / MINOR / PATCH 에서 읽는다
 include(${CMAKE_CURRENT_LIST_DIR}/cmake/base64_version.cmake)
-project(base64 VERSION ${BASE64_VERSION} LANGUAGES C)
+project(
+    base64
+    VERSION ${BASE64_VERSION}
+    DESCRIPTION "Base64 인코딩/디코딩 라이브러리"
+    LANGUAGES C
+)
 
 # 헤더의 버전을 고치면 다음 빌드 때 CMake 가 자동으로 다시 configure 한다
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS include/base64.h)

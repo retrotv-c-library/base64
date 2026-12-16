@@ -17,8 +17,9 @@ static int failures = 0;
 static void check_roundtrip(const char *plain, const char *expected) {
     char enc[128];
     unsigned char dec[128];
-    size_t enc_len = 0, dec_len = 0;
-    size_t plain_len = strlen(plain);
+    size_t enc_len = 0;
+    size_t dec_len = 0;
+    size_t plain_len = strnlen(plain, sizeof enc);
 
     CHECK(base64_encode((const unsigned char *)plain, plain_len,
                         enc, sizeof(enc), &enc_len) == BASE64_OK);
@@ -48,7 +49,9 @@ int main(void) {
         const unsigned char bin[] = {0x00, 0xFF, 0x10, 0x80, 0x7F};
         char enc[16];
         unsigned char dec[16];
-        size_t enc_len, dec_len;
+        size_t enc_len;
+        size_t dec_len;
+
         CHECK(base64_encode(bin, sizeof(bin), enc, sizeof(enc), &enc_len) == BASE64_OK);
         CHECK(strcmp(enc, "AP8QgH8=") == 0);
         CHECK(base64_decode(enc, enc_len, dec, sizeof(dec), &dec_len) == BASE64_OK);

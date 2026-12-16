@@ -42,7 +42,8 @@ int base64_encode(
         return out == NULL ? BASE64_OK : BASE64_ERR_BUFFER_SMALL;
     }
 
-    size_t i = 0, o = 0;
+    size_t i = 0;
+    size_t o = 0;
     for (; i + 2 < in_len; i += 3) {
         unsigned long v = ((unsigned long)in[i] << 16) |
                           ((unsigned long)in[i + 1] << 8) |
