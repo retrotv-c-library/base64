@@ -4,21 +4,7 @@
  */
 
 #include "base64.h"
-
-/* Base64 문자 테이블 */
-static const char ENCODE_TABLE[] =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-/* Base64 문자 -> 6비트 값, 올바르지 않은 문자는 -1 */
-static int decode_char(unsigned char c) {
-    if (c >= 'A' && c <= 'Z') return c - 'A';
-    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
-    if (c >= '0' && c <= '9') return c - '0' + 52;
-    if (c == '+') return 62;
-    if (c == '/') return 63;
-
-    return -1;
-}
+#include "base64_internal.h"
 
 int base64_encode(
     const unsigned char *in,
@@ -48,25 +34,25 @@ int base64_encode(
         unsigned long v = ((unsigned long)in[i] << 16) |
                           ((unsigned long)in[i + 1] << 8) |
                           in[i + 2];
-        out[o++] = ENCODE_TABLE[(v >> 18) & 0x3F];
-        out[o++] = ENCODE_TABLE[(v >> 12) & 0x3F];
-        out[o++] = ENCODE_TABLE[(v >> 6) & 0x3F];
-        out[o++] = ENCODE_TABLE[v & 0x3F];
+        out[o++] = BASE64_ENCODE_TABLE[(v >> 18) & 0x3F];
+        out[o++] = BASE64_ENCODE_TABLE[(v >> 12) & 0x3F];
+        out[o++] = BASE64_ENCODE_TABLE[(v >> 6) & 0x3F];
+        out[o++] = BASE64_ENCODE_TABLE[v & 0x3F];
     }
 
     size_t rest = in_len - i;
     if (rest == 1) {
         unsigned long v = (unsigned long)in[i] << 16;
-        out[o++] = ENCODE_TABLE[(v >> 18) & 0x3F];
-        out[o++] = ENCODE_TABLE[(v >> 12) & 0x3F];
+        out[o++] = BASE64_ENCODE_TABLE[(v >> 18) & 0x3F];
+        out[o++] = BASE64_ENCODE_TABLE[(v >> 12) & 0x3F];
         out[o++] = '=';
         out[o++] = '=';
     } else if (rest == 2) {
         unsigned long v = ((unsigned long)in[i] << 16) |
                           ((unsigned long)in[i + 1] << 8);
-        out[o++] = ENCODE_TABLE[(v >> 18) & 0x3F];
-        out[o++] = ENCODE_TABLE[(v >> 12) & 0x3F];
-        out[o++] = ENCODE_TABLE[(v >> 6) & 0x3F];
+        out[o++] = BASE64_ENCODE_TABLE[(v >> 18) & 0x3F];
+        out[o++] = BASE64_ENCODE_TABLE[(v >> 12) & 0x3F];
+        out[o++] = BASE64_ENCODE_TABLE[(v >> 6) & 0x3F];
         out[o++] = '=';
     }
 
@@ -100,7 +86,7 @@ int base64_decode(
         unsigned char c = (unsigned char)in[i];
         if (i >= in_len - pad) {
             if (c != '=') return BASE64_ERR_INVALID_INPUT;
-        } else if (decode_char(c) < 0) {
+        } else if (base64_decode_char(c) < 0) {
             return BASE64_ERR_INVALID_INPUT;
         }
     }
@@ -112,10 +98,10 @@ int base64_decode(
 
     size_t o = 0;
     for (size_t i = 0; i < in_len; i += 4) {
-        int a = decode_char((unsigned char)in[i]);
-        int b = decode_char((unsigned char)in[i + 1]);
-        int c = in[i + 2] == '=' ? 0 : decode_char((unsigned char)in[i + 2]);
-        int d = in[i + 3] == '=' ? 0 : decode_char((unsigned char)in[i + 3]);
+        int a = base64_decode_char((unsigned char)in[i]);
+        int b = base64_decode_char((unsigned char)in[i + 1]);
+        int c = in[i + 2] == '=' ? 0 : base64_decode_char((unsigned char)in[i + 2]);
+        int d = in[i + 3] == '=' ? 0 : base64_decode_char((unsigned char)in[i + 3]);
         unsigned long v = ((unsigned long)a << 18) | ((unsigned long)b << 12) |
                           ((unsigned long)c << 6) | (unsigned long)d;
 

@@ -37,7 +37,10 @@ endif()
 # ---------------------------------------------------------------------------
 # 라이브러리
 # ---------------------------------------------------------------------------
-add_library(base64 ${BASE64_LIBRARY_TYPE} src/base64.c)
+add_library(base64 ${BASE64_LIBRARY_TYPE}
+    src/base64.c
+    src/base64_stream.c
+)
 add_library(base64::base64 ALIAS base64)
 
 set_target_properties(base64 PROPERTIES
@@ -102,8 +105,15 @@ if(BASE64_BUILD_TESTS)
     target_compile_definitions(test_app PRIVATE BASE64_PROJECT_VERSION="${PROJECT_VERSION}")
     add_test(NAME base64_test COMMAND test_app)
 
+    # 스트리밍 API 테스트
+    add_executable(test_stream test/base64_stream.c)
+    target_link_libraries(test_stream PRIVATE base64::base64)
+    set_target_properties(test_stream PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+    add_test(NAME base64_stream_test COMMAND test_stream)
+
     if(BASE64_ENABLE_COVERAGE AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(test_app PRIVATE --coverage -O0 -g)
+        target_compile_options(test_stream PRIVATE --coverage -O0 -g)
     endif()
 endif()
 

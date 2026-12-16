@@ -20,7 +20,7 @@ include(FetchContent)
 FetchContent_Declare(
     base64
     GIT_REPOSITORY https://github.com/retrotv-c-library/base64.git
-    GIT_TAG        v1.0.1
+    GIT_TAG        v1.1.0
 )
 FetchContent_MakeAvailable(base64)
 
@@ -37,7 +37,7 @@ target_link_libraries(my_app PRIVATE base64::base64)
 FetchContent_Declare(
     base64
     GIT_REPOSITORY https://github.com/retrotv-c-library/base64.git
-    GIT_TAG        v1.0.1
+    GIT_TAG        v1.1.0
     FIND_PACKAGE_ARGS 1.0    # CMake 3.24 이상
 )
 FetchContent_MakeAvailable(base64)
@@ -293,6 +293,73 @@ int main(void) {
 }
 ```
 
+### 스트리밍 (파일, 소켓처럼 데이터가 나눠서 들어올 때)
+
+데이터를 한 번에 메모리에 올릴 수 없거나 조각으로 받을 때는 스트리밍 API를 씁니다. 몇 바이트씩 넣든 한 번에 처리한 것과 결과가 같고, 처리하지 못한 나머지는 `struct base64_state`가 보관합니다.
+
+| 함수 | 하는 일 |
+|---|---|
+| `base64_stream_encode_init(&st, flags)` | 인코딩 시작 (`flags`는 `BASE64_FLAG_NONE`) |
+| `base64_stream_encode(&st, src, srclen, out, &outlen)` | 들어온 만큼 인코딩. 3바이트로 안 나눠지는 나머지는 보관 |
+| `base64_stream_encode_final(&st, out, &outlen)` | 남은 바이트와 `=` 패딩을 써서 마무리 |
+| `base64_stream_decode_init(&st, flags)` | 디코딩 시작. 줄바꿈된 입력이면 `BASE64_FLAG_SKIP_WHITESPACE` |
+| `base64_stream_decode(&st, src, srclen, out, &outlen)` | 들어온 만큼 디코딩. 성공하면 `BASE64_OK`, 잘못된 입력이면 `BASE64_ERR_INVALID_INPUT` |
+
+`out` 버퍼는 호출마다 다음 크기 이상이어야 합니다. 스트리밍 함수는 결과 끝에 `'\0'`을 붙이지 않습니다.
+
+| 함수 | `out` 최소 크기 |
+|---|---|
+| `base64_stream_encode` | `BASE64_STREAM_ENCODE_SIZE(srclen)` |
+| `base64_stream_encode_final` | `BASE64_STREAM_ENCODE_FINAL_SIZE` (4) |
+| `base64_stream_decode` | `BASE64_STREAM_DECODE_SIZE(srclen)` |
+
+```c
+#include <stdio.h>
+
+#include "base64.h"
+
+/* in 을 읽어서 Base64 로 out 에 쓴다 */
+int encode_file(FILE *in, FILE *out) {
+    struct base64_state st;
+    char buf[4096];
+    char enc[BASE64_STREAM_ENCODE_SIZE(sizeof buf)];
+    size_t n;
+    size_t len;
+
+    base64_stream_encode_init(&st, BASE64_FLAG_NONE);
+    while ((n = fread(buf, 1, sizeof buf, in)) > 0) {
+        base64_stream_encode(&st, buf, n, enc, &len);
+        fwrite(enc, 1, len, out);
+    }
+    base64_stream_encode_final(&st, enc, &len);
+    fwrite(enc, 1, len, out);
+    return ferror(in) ? -1 : 0;
+}
+
+/* 줄바꿈이 섞인 Base64 를 읽어서 원래 데이터로 out 에 쓴다 */
+int decode_file(FILE *in, FILE *out) {
+    struct base64_state st;
+    char buf[4096];
+    char dec[BASE64_STREAM_DECODE_SIZE(sizeof buf)];
+    size_t n;
+    size_t len;
+
+    base64_stream_decode_init(&st, BASE64_FLAG_SKIP_WHITESPACE);
+    while ((n = fread(buf, 1, sizeof buf, in)) > 0) {
+        if (base64_stream_decode(&st, buf, n, dec, &len) != BASE64_OK) {
+            return -1;                       /* 잘못된 입력 */
+        }
+        fwrite(dec, 1, len, out);
+    }
+    if (ferror(in) || st.bytes != 0) {
+        return -1;                           /* 읽기 오류, 또는 마지막 블록이 덜 들어옴 */
+    }
+    return 0;
+}
+```
+
+디코딩에는 `final` 함수가 없습니다. 입력이 끝난 뒤 **`st.bytes`가 0이 아니면** 마지막 4글자 블록이 덜 들어온 것이니(예: `Zm9`, `Zg=`) 잘린 입력으로 처리하세요.
+
 ### git submodule로 사용하기
 
 저장소를 하위 폴더(예: `external/base64`)에 넣었다면 `add_subdirectory`로 연결합니다. FetchContent와 마찬가지로 테스트와 설치 규칙은 만들어지지 않습니다.
@@ -379,9 +446,13 @@ gh workflow run release.yml -f tag=v1.0.0
 ├── include/
 │   ├── base64.h                 # 공개 헤더
 │   └── base64_export.h          # 심볼 내보내기 매크로 (정적·동적 공용)
-├── src/base64.c                 # 구현
+├── src/
+│   ├── base64.c                 # 한 번에 처리하는 인코딩 / 디코딩
+│   ├── base64_stream.c          # 스트리밍 인코딩 / 디코딩
+│   └── base64_internal.h        # 내부 공용 정의 (설치하지 않음)
 ├── test/
 │   ├── base64.c                 # 테스트
+│   ├── base64_stream.c          # 스트리밍 API 테스트
 │   └── consumer/                # find_package / FetchContent 사용 예제 겸 테스트
 ├── scripts/check-version.sh     # 릴리스 태그와 소스 버전 확인
 ├── codecov.yml                  # Codecov 설정
