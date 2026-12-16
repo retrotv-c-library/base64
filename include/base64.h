@@ -52,8 +52,13 @@ extern "C" {
  * out_size : out 버퍼 크기 (바이트, '\0' 포함)
  * out_len  : 결과 문자열 길이 ('\0' 제외). 버퍼 부족 시에는 필요한 버퍼 크기('\0' 포함).
  */
-BASE64_EXPORT int base64_encode(const unsigned char *in, size_t in_len,
-                                char *out, size_t out_size, size_t *out_len);
+BASE64_EXPORT int base64_encode(
+    const unsigned char *in,
+    size_t in_len,
+    char *out,
+    size_t out_size,
+    size_t *out_len
+);
 
 /*
  * Base64 문자열을 바이너리 데이터로 디코딩한다.
@@ -65,8 +70,13 @@ BASE64_EXPORT int base64_encode(const unsigned char *in, size_t in_len,
  * out_size : out 버퍼 크기 (바이트)
  * out_len  : 디코딩된 데이터 길이. 버퍼 부족 시에는 필요한 버퍼 크기.
  */
-BASE64_EXPORT int base64_decode(const char *in, size_t in_len,
-                                unsigned char *out, size_t out_size, size_t *out_len);
+BASE64_EXPORT int base64_decode(
+    const char *in,
+    size_t in_len,
+    unsigned char *out,
+    size_t out_size,
+    size_t *out_len
+);
 
 #ifdef __cplusplus
 }
