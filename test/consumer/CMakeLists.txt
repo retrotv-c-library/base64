@@ -2,7 +2,7 @@
 #
 #   find_package:  cmake -S test/consumer -B build-consumer -DCMAKE_PREFIX_PATH=<설치 경로> [-DBASE64_CONSUMER_COMPONENT=static|shared]
 #   FetchContent:  cmake -S test/consumer -B build-consumer -DBASE64_CONSUMER_MODE=fetchcontent
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.24)
 project(base64_consumer LANGUAGES C)
 
 set(BASE64_CONSUMER_MODE "find_package" CACHE STRING "find_package 또는 fetchcontent")

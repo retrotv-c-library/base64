@@ -45,7 +45,7 @@ FetchContent_MakeAvailable(base64)
 
 ## 요구 사항
 
-- CMake 3.21 이상
+- CMake 3.24 이상
 - C17을 지원하는 컴파일러: GCC, Clang, MSVC(Visual Studio 2019 16.8 이상)
 
 ## 빌드
