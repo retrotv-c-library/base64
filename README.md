@@ -100,18 +100,22 @@ cmake --build build --config Release
 
 | 파일 | 대상 |
 |---|---|
-| `base64-<버전>-linux-x86_64.tar.gz` | Linux x86_64 (glibc 2.39 이상, Ubuntu 24.04 이상) |
-| `base64-<버전>-linux-arm64.tar.gz` | Linux ARM64 (glibc 2.39 이상) |
-| `base64-<버전>-macos-universal.tar.gz` | macOS 11 이상, Apple Silicon과 Intel 모두 지원 |
+| `base64-<버전>-linux-gnu-x86_64.tar.gz` | Linux x86_64, glibc (Ubuntu 24.04에서 빌드) |
+| `base64-<버전>-linux-gnu-arm64.tar.gz` | Linux ARM64, glibc (Ubuntu 24.04에서 빌드) |
+| `base64-<버전>-linux-musl-x86_64.tar.gz` | Linux x86_64, musl libc (Alpine Linux 등) |
+| `base64-<버전>-linux-musl-arm64.tar.gz` | Linux ARM64, musl libc (Alpine Linux 등) |
+| `base64-<버전>-macos-x86_64.tar.gz` | macOS 11 이상, Intel |
+| `base64-<버전>-macos-arm64.tar.gz` | macOS 11 이상, Apple Silicon |
 | `base64-<버전>-windows-x86_64-msvc.zip` | Windows x86_64, Visual Studio(MSVC) |
+| `base64-<버전>-windows-arm64-msvc.zip` | Windows ARM64, Visual Studio(MSVC) |
 | `SHA256SUMS.txt` | 파일 무결성 확인용 체크섬 |
 
 압축을 푼 폴더 구성은 아래 [설치](#설치)에서 설명하는 구성과 같습니다. 그 폴더를 `CMAKE_PREFIX_PATH`에 넣으면 `find_package`로 바로 쓸 수 있습니다.
 
 ```bash
 sha256sum -c SHA256SUMS.txt --ignore-missing    # macOS 는 shasum -a 256 -c
-tar xzf base64-1.0.0-linux-x86_64.tar.gz
-cmake -S . -B build -DCMAKE_PREFIX_PATH=$PWD/base64-1.0.0-linux-x86_64
+tar xzf base64-1.0.0-linux-gnu-x86_64.tar.gz
+cmake -S . -B build -DCMAKE_PREFIX_PATH=$PWD/base64-1.0.0-linux-gnu-x86_64
 ```
 
 Windows 패키지는 Release 설정으로 빌드한 것입니다. Debug 빌드 프로그램에 링크하면 MSVC 런타임이 맞지 않을 수 있으니, Debug로 쓰려면 FetchContent로 소스를 받아 함께 빌드하세요.
@@ -208,7 +212,7 @@ macOS의 Apple Clang으로 빌드했다면 gcovr 명령에 `--gcov-executable "x
 
 CI에서는 GitHub Actions가 push와 PR마다 다음을 확인합니다.
 
-- Linux / macOS / Windows, x86_64 / ARM64에서 정적·동적 빌드와 테스트
+- Linux(glibc / musl) / macOS / Windows, x86_64 / ARM64에서 정적·동적 빌드와 테스트
 - 정적·동적을 한 경로에 설치한 뒤 `find_package`와 `FetchContent`로 가져다 쓰기 ([test/consumer/](test/consumer/))
 - 테스트 커버리지 측정과 Codecov 업로드
 

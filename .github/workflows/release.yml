@@ -71,29 +71,53 @@ jobs:
       fail-fast: true
       matrix:
         include:
+          # Linux glibc (Ubuntu 24.04 에서 빌드하므로 glibc 2.39 이상)
           - os: ubuntu-24.04
-            platform: linux-x86_64
+            platform: linux-gnu-x86_64
           - os: ubuntu-24.04-arm
-            platform: linux-arm64
+            platform: linux-gnu-arm64
+          # Linux musl (Alpine 컨테이너에서 빌드)
+          - os: ubuntu-24.04
+            platform: linux-musl-x86_64
+            alpine: true
+          - os: ubuntu-24.04-arm
+            platform: linux-musl-arm64
+            alpine: true
+          # macOS 11 이상
+          - os: macos-15-intel
+            platform: macos-x86_64
+            arch: x86_64
+            cmake_args: -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
           - os: macos-latest
-            platform: macos-universal
-            # Apple Silicon + Intel 을 함께 담은 유니버설 바이너리, macOS 11 이상
-            cmake_args: -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+            platform: macos-arm64
+            arch: arm64
+            cmake_args: -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          # Windows (Visual Studio / MSVC)
           - os: windows-latest
             platform: windows-x86_64-msvc
+            cmake_args: -A x64
+          - os: windows-11-arm
+            platform: windows-arm64-msvc
+            cmake_args: -A ARM64
     defaults:
       run:
         shell: bash
     env:
       NAME: base64-${{ needs.version.outputs.version }}-${{ matrix.platform }}
       EXTRA_CMAKE_ARGS: ${{ matrix.cmake_args }}
+      ALPINE: ${{ matrix.alpine }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ needs.version.outputs.tag }}
 
-      - name: Build and install (static + shared)
+      # 정적 + 동적 라이브러리를 한 폴더에 설치하고, 압축하기 전에
+      # 만든 패키지를 find_package 로 실제로 가져다 쓸 수 있는지 확인한다.
+      # 같은 스크립트를 러너에서 그대로, 또는 Alpine 컨테이너 안에서 실행한다.
+      - name: Build, install and smoke test
         run: |
+          cat > .release-build.sh <<'EOF'
+          set -euo pipefail
           read -ra extra <<< "${EXTRA_CMAKE_ARGS:-}"
           for shared in OFF ON; do
             cmake -S . -B "build-$shared" \
@@ -109,25 +133,39 @@ jobs:
           echo "== 패키지 내용"
           (cd dist && find "$NAME" | sort)
 
-      - name: Check universal binary
-        if: runner.os == 'macOS'
-        run: |
-          for f in "dist/$NAME/lib/libbase64.a" "dist/$NAME/lib/libbase64.dylib"; do
-            archs="$(lipo -archs "$f")"
-            echo "$f: $archs"
-            [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] || { echo "::error::$f 가 유니버설 바이너리가 아닙니다"; exit 1; }
-          done
-
-      # 압축하기 전에, 만든 패키지를 find_package 로 실제로 가져다 쓸 수 있는지 확인
-      - name: Smoke test package
-        run: |
           for comp in static shared; do
             cmake -S test/consumer -B "consumer-$comp" \
               -DCMAKE_PREFIX_PATH="$PWD/dist/$NAME" \
               -DBASE64_CONSUMER_COMPONENT=$comp \
-              -DCMAKE_BUILD_TYPE=Release
+              -DCMAKE_BUILD_TYPE=Release \
+              "${extra[@]}"
             cmake --build "consumer-$comp" --config Release
             ctest --test-dir "consumer-$comp" -C Release --output-on-failure
+          done
+          EOF
+
+          if [ "$ALPINE" = "true" ]; then
+            # 컨테이너는 root 로 돌기 때문에, 끝나면 만든 파일의 소유자를 러너 사용자로 돌려 놓는다
+            docker run --rm -e NAME -e EXTRA_CMAKE_ARGS \
+              -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+              -v "$PWD":/src -w /src alpine:latest sh -euc '
+                apk add --no-cache bash build-base cmake
+                bash .release-build.sh
+                chown -R "$HOST_UID:$HOST_GID" /src
+              '
+          else
+            bash .release-build.sh
+          fi
+
+      - name: Check macOS architecture
+        if: runner.os == 'macOS'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          for f in "dist/$NAME/lib/libbase64.a" "dist/$NAME/lib/libbase64.dylib"; do
+            archs="$(lipo -archs "$f")"
+            echo "$f: $archs"
+            [ "$archs" = "$ARCH" ] || { echo "::error::$f 의 아키텍처가 $ARCH 가 아닙니다 ($archs)"; exit 1; }
           done
 
       - name: Archive

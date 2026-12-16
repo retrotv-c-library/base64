@@ -15,18 +15,25 @@ on:
         default: ''
 
 jobs:
-  # 여러 OS / 아키텍처에서 빌드 + 테스트
+  # 4가지 플랫폼(Linux glibc / Linux musl / macOS / Windows) x 2가지 아키텍처(x86_64 / ARM64)에서 빌드 + 테스트
+  # musl 은 Ubuntu 러너 위에서 Alpine 컨테이너(docker run)로 빌드한다.
+  # (Alpine 컨테이너 안에서는 ARM64 러너에서 actions/checkout 같은 JavaScript 액션이 돌지 않으므로
+  #  job 의 container: 대신 docker run 을 쓴다)
   test:
-    name: test (${{ matrix.os }}, shared=${{ matrix.shared }})
-    runs-on: ${{ matrix.os }}
+    name: test (${{ matrix.platform.name }}, shared=${{ matrix.shared }})
+    runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest      # Linux x86_64
-          - ubuntu-24.04-arm   # Linux ARM64
-          - macos-latest       # macOS ARM64 (Apple Silicon)
-          - windows-latest     # Windows x86_64 (MSVC)
+        platform:
+          - { name: linux-gnu-x86_64,  runner: ubuntu-24.04 }
+          - { name: linux-gnu-arm64,   runner: ubuntu-24.04-arm }
+          - { name: linux-musl-x86_64, runner: ubuntu-24.04,     alpine: true }
+          - { name: linux-musl-arm64,  runner: ubuntu-24.04-arm, alpine: true }
+          - { name: macos-x86_64,      runner: macos-15-intel }
+          - { name: macos-arm64,       runner: macos-latest }
+          - { name: windows-x86_64,    runner: windows-latest }
+          - { name: windows-arm64,     runner: windows-11-arm }
         shared: [OFF, ON]
     steps:
       - uses: actions/checkout@v4
@@ -34,13 +41,28 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Configure
+        if: ${{ !matrix.platform.alpine }}
         run: cmake -S . -B build -DBASE64_BUILD_SHARED=${{ matrix.shared }} -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
+        if: ${{ !matrix.platform.alpine }}
         run: cmake --build build --config Release
 
       - name: Test
+        if: ${{ !matrix.platform.alpine }}
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Configure, build and test (Alpine / musl)
+        if: ${{ matrix.platform.alpine }}
+        env:
+          SHARED: ${{ matrix.shared }}
+        run: |
+          docker run --rm -e SHARED -v "$PWD":/src -w /src alpine:latest sh -euc '
+            apk add --no-cache build-base cmake
+            cmake -S . -B build -DBASE64_BUILD_SHARED="$SHARED" -DCMAKE_BUILD_TYPE=Release
+            cmake --build build
+            ctest --test-dir build --output-on-failure
+          '
 
   # 다른 프로젝트에서 find_package / FetchContent 로 가져다 쓸 수 있는지 확인
   package:
